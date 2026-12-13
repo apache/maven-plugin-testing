@@ -116,7 +116,7 @@ class MyMojoTest {
 
 #### Configuring `project-to-test` POM
 
- Just create a POM as usual. Only plugin configuration is processed by the testing harness. **All other parts of the POM are ignored.**
+ Just create a POM as usual. Only plugin configuration is processed by the testing harness. **All other parts of the POM are ignored.** The harness reads the `configuration` of the plugin whose `artifactId` matches the mojo under test from `build/plugins` and from `build/pluginManagement/plugins`; where both configure the same parameter, `build/plugins` wins, as in a Maven build.
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0"

@@ -514,35 +514,39 @@ public abstract class AbstractMojoTestCase extends PlexusTestCase {
 
         Xpp3Dom buildElement = pomDom.getChild("build");
         if (buildElement != null) {
-            Xpp3Dom pluginsRootElement = buildElement.getChild("plugins");
+            Xpp3Dom direct = findPluginConfiguration(buildElement, artifactId);
+            Xpp3Dom pluginManagementElement = buildElement.getChild("pluginManagement");
+            Xpp3Dom managed = pluginManagementElement != null
+                    ? findPluginConfiguration(pluginManagementElement, artifactId)
+                    : null;
 
-            if (pluginsRootElement != null) {
-                Xpp3Dom[] pluginElements = pluginsRootElement.getChildren();
-
-                for (Xpp3Dom pluginElement : pluginElements) {
-                    String pluginElementArtifactId =
-                            pluginElement.getChild("artifactId").getValue();
-
-                    if (pluginElementArtifactId.equals(artifactId)) {
-                        pluginConfigurationElement = pluginElement.getChild("configuration");
-
-                        break;
-                    }
-                }
-
-                if (pluginConfigurationElement == null) {
-                    throw new ConfigurationException("Cannot find a configuration element for a plugin with an "
-                            + "artifactId of " + artifactId + ".");
-                }
+            if (direct != null && managed != null) {
+                // build/plugins wins over build/pluginManagement, as in Maven; copy it, the merge changes it in place
+                pluginConfigurationElement = Xpp3Dom.mergeXpp3Dom(new Xpp3Dom(direct), managed);
+            } else {
+                pluginConfigurationElement = direct != null ? direct : managed;
             }
         }
 
         if (pluginConfigurationElement == null) {
-            throw new ConfigurationException(
-                    "Cannot find a configuration element for a plugin with an artifactId of " + artifactId + ".");
+            throw new ConfigurationException("Cannot find a configuration element for a plugin with an artifactId of "
+                    + artifactId + " in build/plugins or build/pluginManagement/plugins.");
         }
 
         return new XmlPlexusConfiguration(pluginConfigurationElement);
+    }
+
+    private static Xpp3Dom findPluginConfiguration(Xpp3Dom container, String artifactId) {
+        Xpp3Dom pluginsRootElement = container.getChild("plugins");
+        if (pluginsRootElement != null) {
+            for (Xpp3Dom pluginElement : pluginsRootElement.getChildren()) {
+                Xpp3Dom artifactIdElement = pluginElement.getChild("artifactId");
+                if (artifactIdElement != null && artifactId.equals(artifactIdElement.getValue())) {
+                    return pluginElement.getChild("configuration");
+                }
+            }
+        }
+        return null;
     }
 
     /**
