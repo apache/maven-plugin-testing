@@ -416,7 +416,7 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
             }
         }
 
-        Xpp3Dom pluginConfiguration = extractPluginConfiguration(coord[1], pomDom);
+        Xpp3Dom pluginConfiguration = extractPluginConfiguration(coord[0], coord[1], pomDom);
         if (!mojoParameters.isEmpty()) {
             List<Xpp3Dom> children = mojoParameters.stream()
                     .map(mp -> {
@@ -669,15 +669,27 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
     }
 
     /**
-     * Returns the configuration of the plugin with the given artifactId, read from {@code build/plugins} and
-     * merged over {@code build/pluginManagement/plugins}, as Maven does for the POM's own plugins.
-     * Returns an empty {@code <configuration/>} element if neither section configures the plugin.
+     * Returns the configuration of the plugin with the given artifactId, whatever its groupId.
+     *
+     * @see #extractPluginConfiguration(String, String, Xpp3Dom)
      */
     public static Xpp3Dom extractPluginConfiguration(String artifactId, Xpp3Dom pomDom) throws Exception {
+        return extractPluginConfiguration(null, artifactId, pomDom);
+    }
+
+    /**
+     * Returns the configuration of the plugin with the given groupId and artifactId, read from {@code build/plugins}
+     * and merged over {@code build/pluginManagement/plugins}, as Maven does for the POM's own plugins.
+     * Where several plugin elements have the artifactId, the one with the groupId wins; otherwise the first one with
+     * the artifactId is used, whatever its groupId. A {@code null} groupId always picks the first one.
+     * Returns an empty {@code <configuration/>} element if neither section configures the plugin.
+     */
+    public static Xpp3Dom extractPluginConfiguration(String groupId, String artifactId, Xpp3Dom pomDom)
+            throws Exception {
         Optional<Xpp3Dom> build = child(pomDom, "build");
-        Optional<Xpp3Dom> direct = build.flatMap(b -> findPluginConfiguration(b, artifactId));
-        Optional<Xpp3Dom> managed =
-                build.flatMap(b -> child(b, "pluginManagement")).flatMap(pm -> findPluginConfiguration(pm, artifactId));
+        Optional<Xpp3Dom> direct = build.flatMap(b -> findPluginConfiguration(b, groupId, artifactId));
+        Optional<Xpp3Dom> managed = build.flatMap(b -> child(b, "pluginManagement"))
+                .flatMap(pm -> findPluginConfiguration(pm, groupId, artifactId));
         if (!direct.isPresent() && !managed.isPresent()) {
             return Xpp3DomBuilder.build(new StringReader("<configuration/>"));
         }
@@ -691,16 +703,28 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
         return Xpp3Dom.mergeXpp3Dom(new Xpp3Dom(direct.get()), managed.get());
     }
 
-    private static Optional<Xpp3Dom> findPluginConfiguration(Xpp3Dom container, String artifactId) {
-        return child(container, "plugins")
+    private static Optional<Xpp3Dom> findPluginConfiguration(Xpp3Dom container, String groupId, String artifactId) {
+        List<Xpp3Dom> candidates = child(container, "plugins")
                 .map(MojoExtension::children)
                 .orElseGet(Stream::empty)
                 .filter(e -> child(e, "artifactId")
                         .map(Xpp3Dom::getValue)
                         .filter(artifactId::equals)
                         .isPresent())
-                .findFirst()
-                .flatMap(e -> child(e, "configuration"));
+                .collect(Collectors.toList());
+        // prefer the plugin with the same groupId; otherwise keep the artifactId-only match, which stub POMs without
+        // a groupId, with an uninterpolated expression or with another groupId have always relied on
+        Optional<Xpp3Dom> plugin = candidates.stream()
+                .filter(e -> groupId != null
+                        && child(e, "groupId")
+                                .map(Xpp3Dom::getValue)
+                                .filter(groupId::equals)
+                                .isPresent())
+                .findFirst();
+        if (!plugin.isPresent()) {
+            plugin = candidates.stream().findFirst();
+        }
+        return plugin.flatMap(e -> child(e, "configuration"));
     }
 
     /**
