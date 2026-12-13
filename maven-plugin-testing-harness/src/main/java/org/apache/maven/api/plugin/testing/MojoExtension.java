@@ -668,16 +668,39 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
         return Stream.of(element.getChildren());
     }
 
+    /**
+     * Returns the configuration of the plugin with the given artifactId, read from {@code build/plugins} and
+     * merged over {@code build/pluginManagement/plugins}, as Maven does for the POM's own plugins.
+     * Returns an empty {@code <configuration/>} element if neither section configures the plugin.
+     */
     public static Xpp3Dom extractPluginConfiguration(String artifactId, Xpp3Dom pomDom) throws Exception {
-        Xpp3Dom pluginConfigurationElement = child(pomDom, "build")
-                .flatMap(buildElement -> child(buildElement, "plugins"))
+        Optional<Xpp3Dom> build = child(pomDom, "build");
+        Optional<Xpp3Dom> direct = build.flatMap(b -> findPluginConfiguration(b, artifactId));
+        Optional<Xpp3Dom> managed =
+                build.flatMap(b -> child(b, "pluginManagement")).flatMap(pm -> findPluginConfiguration(pm, artifactId));
+        if (!direct.isPresent() && !managed.isPresent()) {
+            return Xpp3DomBuilder.build(new StringReader("<configuration/>"));
+        }
+        if (!managed.isPresent()) {
+            return direct.get();
+        }
+        if (!direct.isPresent()) {
+            return managed.get();
+        }
+        // copy the dominant element: mergeXpp3Dom changes it in place
+        return Xpp3Dom.mergeXpp3Dom(new Xpp3Dom(direct.get()), managed.get());
+    }
+
+    private static Optional<Xpp3Dom> findPluginConfiguration(Xpp3Dom container, String artifactId) {
+        return child(container, "plugins")
                 .map(MojoExtension::children)
                 .orElseGet(Stream::empty)
-                .filter(e -> e.getChild("artifactId").getValue().equals(artifactId))
+                .filter(e -> child(e, "artifactId")
+                        .map(Xpp3Dom::getValue)
+                        .filter(artifactId::equals)
+                        .isPresent())
                 .findFirst()
-                .flatMap(buildElement -> child(buildElement, "configuration"))
-                .orElse(Xpp3DomBuilder.build(new StringReader("<configuration/>")));
-        return pluginConfigurationElement;
+                .flatMap(e -> child(e, "configuration"));
     }
 
     /**

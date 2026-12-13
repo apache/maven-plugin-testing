@@ -54,6 +54,10 @@ public class ParametersMojoTest {
 
     private static final String ALIAS_POM_DIR = "src/test/projects/alias/";
 
+    private static final String PLUGIN_MANAGEMENT_POM_DIR = "src/test/projects/plugin-management/";
+
+    private static final String PLUGIN_MANAGEMENT_MERGE_POM_DIR = "src/test/projects/plugin-management-merge/";
+
     @Inject
     private Log log;
 
@@ -81,6 +85,22 @@ public class ParametersMojoTest {
     @InjectMojo(goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters", pom = ALIAS_POM_DIR + POM_DOT_XML_FILE)
     void testAliasPom(ParametersMojo mojo) {
         assertEquals("aliasValue", mojo.getWithAlias());
+    }
+
+    @Test
+    @InjectMojo(goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters", pom = PLUGIN_MANAGEMENT_POM_DIR + POM_DOT_XML_FILE)
+    void testPluginManagementPom(ParametersMojo mojo) {
+        assertEquals("managedValue", mojo.getPlain());
+        assertEquals("managedWithDefaultValue", mojo.getWithDefault());
+    }
+
+    @Test
+    @InjectMojo(
+            goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters",
+            pom = PLUGIN_MANAGEMENT_MERGE_POM_DIR + POM_DOT_XML_FILE)
+    void testPluginsOverridePluginManagement(ParametersMojo mojo) {
+        assertEquals("explicitValue", mojo.getPlain());
+        assertEquals("managedWithDefaultValue", mojo.getWithDefault());
     }
 
     @Test
