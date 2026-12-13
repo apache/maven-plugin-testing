@@ -52,5 +52,10 @@ import java.lang.annotation.Target;
 @Inherited
 @Target({ElementType.TYPE, ElementType.METHOD})
 public @interface Basedir {
+    /**
+     * The base directory: a classpath resource of the test class or, failing that, a path relative to the working
+     * directory.
+     * {@code ${basedir}} is replaced by the plugin project directory.
+     */
     String value() default "";
 }
