@@ -219,6 +219,7 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
             basedir = getBasedir();
         } else {
             context.getStore(MOJO_EXTENSION).put(BASEDIR_IS_SET_KEY, Boolean.TRUE);
+            basedir = basedir.replace("${basedir}", getPluginBasedir());
         }
 
         URL resource = context.getRequiredTestClass().getResource(basedir);
@@ -732,6 +733,13 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
      */
     public static String getBasedir() {
         return PlexusExtension.getBasedir();
+    }
+
+    /**
+     * The plugin project directory: the {@code basedir} system property, or the working directory if it is not set.
+     */
+    private static String getPluginBasedir() {
+        return System.getProperty("basedir", new File("").getAbsolutePath());
     }
 
     /**

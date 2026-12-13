@@ -182,6 +182,13 @@ public class ParametersMojoTest {
     }
 
     @Test
+    @Basedir("${basedir}/src/test/projects/basedir-set-by-annotation")
+    @InjectMojo(goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters", pom = POM_DOT_XML_FILE)
+    void basedirExpressionInBasedirAnnotation(ParametersMojo mojo) {
+        assertEquals("i-have-a-basedir-set-by-annotation", mojo.getPlain());
+    }
+
+    @Test
     @Basedir("/projects/basedir-set-by-annotation-classpath")
     @InjectMojo(goal = "parameters", pom = POM_DOT_XML_FILE)
     void basedirInjectedWithBasedirFromClasspathAnnotation(ParametersMojo mojo) {
