@@ -74,4 +74,29 @@ public @interface MojoParameter {
     String name();
 
     String value();
+
+    /**
+     * Whether to parse the value as XML.
+     * When {@code true} (default), the value is parsed as XML content within the parameter element, so it can set
+     * a list or a complex parameter.
+     * When {@code false}, the value is treated as plain text, so it can contain {@code <} and {@code &}.
+     *
+     * <p>Example with XML parsing enabled (default):</p>
+     * <pre>
+     * {@code
+     * @MojoParameter(name = "items", value = "<item>one</item><item>two</item>")
+     * }
+     * </pre>
+     *
+     * <p>Example with XML parsing disabled:</p>
+     * <pre>
+     * {@code
+     * @MojoParameter(name = "expression", value = "a < b && b < c", xml = false)
+     * }
+     * </pre>
+     *
+     * @return {@code true} to parse as XML, {@code false} to treat as plain text
+     * @since 3.6.0
+     */
+    boolean xml() default true;
 }
