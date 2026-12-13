@@ -166,7 +166,7 @@ public class ArtifactStub implements Artifact {
      */
     @Override
     public String getDependencyConflictId() {
-        StringBuffer buffer = new StringBuffer();
+        StringBuilder buffer = new StringBuilder();
 
         buffer.append(getGroupId());
         buffer.append(":").append(getArtifactId());
@@ -459,7 +459,7 @@ public class ArtifactStub implements Artifact {
      */
     @Override
     public String toString() {
-        StringBuffer sb = new StringBuffer();
+        StringBuilder sb = new StringBuilder();
         if (getGroupId() != null) {
             sb.append(getGroupId());
             sb.append(":");
@@ -476,7 +476,7 @@ public class ArtifactStub implements Artifact {
         return sb.toString();
     }
 
-    private void appendArtifactTypeClassifierString(StringBuffer sb) {
+    private void appendArtifactTypeClassifierString(StringBuilder sb) {
         sb.append(getArtifactId());
         sb.append(":");
         sb.append(getType());

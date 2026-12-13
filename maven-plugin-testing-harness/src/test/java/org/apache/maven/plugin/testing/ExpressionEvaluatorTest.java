@@ -38,7 +38,7 @@ public class ExpressionEvaluatorTest extends AbstractMojoTestCase {
     protected void setUp() throws Exception {
         super.setUp();
 
-        StringBuffer pom = new StringBuffer();
+        StringBuilder pom = new StringBuilder();
 
         pom.append("<project>").append("\n");
         pom.append("  <build>").append("\n");
