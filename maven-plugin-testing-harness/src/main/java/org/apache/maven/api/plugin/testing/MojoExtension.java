@@ -20,6 +20,7 @@ package org.apache.maven.api.plugin.testing;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -91,6 +92,7 @@ import org.codehaus.plexus.util.InterpolationFilterReader;
 import org.codehaus.plexus.util.ReflectionUtils;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
+import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 import org.eclipse.aether.RepositorySystemSession;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
@@ -419,17 +421,28 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
         Xpp3Dom pluginConfiguration = extractPluginConfiguration(coord[1], pomDom);
         if (!mojoParameters.isEmpty()) {
             List<Xpp3Dom> children = mojoParameters.stream()
-                    .map(mp -> {
-                        Xpp3Dom c = new Xpp3Dom(mp.name());
-                        c.setValue(mp.value());
-                        return c;
-                    })
+                    .map(MojoExtension::toConfigurationElement)
                     .collect(Collectors.toList());
             Xpp3Dom config = new Xpp3Dom("configuration");
             children.forEach(config::addChild);
             pluginConfiguration = Xpp3Dom.mergeXpp3Dom(config, pluginConfiguration);
         }
         return lookupMojo(extensionContext, coord, pluginConfiguration, descriptor, pomPath);
+    }
+
+    private static Xpp3Dom toConfigurationElement(MojoParameter mp) {
+        if (!mp.xml()) {
+            Xpp3Dom c = new Xpp3Dom(mp.name());
+            c.setValue(mp.value());
+            return c;
+        }
+        String xml = '<' + mp.name() + '>' + mp.value() + "</" + mp.name() + '>';
+        try {
+            return Xpp3DomBuilder.build(new StringReader(xml));
+        } catch (XmlPullParserException | IOException e) {
+            throw new IllegalArgumentException(
+                    "Unable to parse @MojoParameter value as XML; set xml = false for plain text: " + xml, e);
+        }
     }
 
     private boolean isBasedirSet(ExtensionContext extensionContext) {
