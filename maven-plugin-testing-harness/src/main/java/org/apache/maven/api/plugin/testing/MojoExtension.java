@@ -399,8 +399,9 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
                 throw new IllegalStateException("Unable to find pom on classpath: " + pom);
             }
             pomPath = Paths.get(url.toURI());
-        } else if (pom.contains("<project>")) {
-            pomDom = Xpp3DomBuilder.build(new StringReader(pom));
+        } else if (pom.trim().startsWith("<")) {
+            // inline XML: the root may carry attributes or a namespace, and an XML prolog may precede it
+            pomDom = Xpp3DomBuilder.build(new StringReader(pom.trim()));
         } else if (!pom.isEmpty()) {
             pomPath = basedir.resolve(pom);
         } else if (isBasedirSet(extensionContext)) {
