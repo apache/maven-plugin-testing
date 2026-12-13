@@ -265,4 +265,39 @@ public class ParametersMojoTest {
                 Paths.get(mojo.getPlain()).normalize());
         assertDoesNotThrow(mojo::execute);
     }
+
+    @Test
+    @InjectMojo(
+            goal = "parameters",
+            pom = "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">"
+                    + "<build><plugins><plugin><artifactId>test-plugin</artifactId>"
+                    + "<configuration><plain>inline-namespaced</plain></configuration>"
+                    + "</plugin></plugins></build></project>")
+    void inlinePomWithNamespaceIsRecognized(ParametersMojo mojo) {
+        assertEquals("inline-namespaced", mojo.getPlain());
+    }
+
+    @Test
+    @InjectMojo(
+            goal = "parameters",
+            pom = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<project xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">"
+                    + "<build><plugins><plugin><artifactId>test-plugin</artifactId>"
+                    + "<configuration><plain>inline-prolog</plain></configuration>"
+                    + "</plugin></plugins></build></project>")
+    void inlinePomWithXmlPrologIsRecognized(ParametersMojo mojo) {
+        assertEquals("inline-prolog", mojo.getPlain());
+    }
+
+    @Test
+    @InjectMojo(
+            goal = "parameters",
+            pom = "\n  <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<project xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">"
+                    + "<build><plugins><plugin><artifactId>test-plugin</artifactId>"
+                    + "<configuration><plain>inline-leading-whitespace</plain></configuration>"
+                    + "</plugin></plugins></build></project>")
+    void inlinePomWithLeadingWhitespaceIsRecognized(ParametersMojo mojo) {
+        assertEquals("inline-leading-whitespace", mojo.getPlain());
+    }
 }
