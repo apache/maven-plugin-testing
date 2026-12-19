@@ -80,6 +80,13 @@ under the License.
           <editable>true</editable>
           <description></description>
         </parameter>
+        <parameter>
+          <name>items</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description></description>
+        </parameter>
       </parameters>
       <configuration>
         <withDefault implementation="java.lang.String" default-value="default"/>

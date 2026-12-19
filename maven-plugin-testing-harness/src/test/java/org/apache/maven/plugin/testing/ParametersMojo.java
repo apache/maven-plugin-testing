@@ -18,6 +18,8 @@
  */
 package org.apache.maven.plugin.testing;
 
+import java.util.List;
+
 import org.apache.maven.plugin.AbstractMojo;
 
 public class ParametersMojo extends AbstractMojo {
@@ -31,6 +33,8 @@ public class ParametersMojo extends AbstractMojo {
     private String withPropertyAndDefault;
 
     private String withAlias;
+
+    private List<String> items;
 
     @Override
     public void execute() {
@@ -75,5 +79,13 @@ public class ParametersMojo extends AbstractMojo {
 
     public void setWithAlias(String withAlias) {
         this.withAlias = withAlias;
+    }
+
+    public List<String> getItems() {
+        return items;
+    }
+
+    public void setItems(List<String> items) {
+        this.items = items;
     }
 }

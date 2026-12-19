@@ -22,6 +22,7 @@ import javax.inject.Inject;
 
 import java.io.File;
 import java.nio.file.Paths;
+import java.util.Arrays;
 
 import org.apache.maven.api.plugin.testing.Basedir;
 import org.apache.maven.api.plugin.testing.InjectMojo;
@@ -159,6 +160,20 @@ public class ParametersMojoTest {
     void simpleMojoWithParameterInjectionWinsOverConfig(ParametersMojo mojo) {
         assertEquals("plainValue", mojo.getPlain());
         assertDoesNotThrow(mojo::execute);
+    }
+
+    @Test
+    @InjectMojo(goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters", pom = DEFAULT_POM_DIR + POM_DOT_XML_FILE)
+    @MojoParameter(name = "items", value = "<item>one</item><item>two</item>")
+    void simpleMojoWithXmlParameter(ParametersMojo mojo) {
+        assertEquals(Arrays.asList("one", "two"), mojo.getItems());
+    }
+
+    @Test
+    @InjectMojo(goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters", pom = DEFAULT_POM_DIR + POM_DOT_XML_FILE)
+    @MojoParameter(name = "plain", value = "a < b && b < c", xml = false)
+    void simpleMojoWithPlainTextParameter(ParametersMojo mojo) {
+        assertEquals("a < b && b < c", mojo.getPlain());
     }
 
     @Test
