@@ -21,6 +21,7 @@ package org.apache.maven.plugin.testing;
 import javax.inject.Inject;
 
 import java.io.File;
+import java.io.FileReader;
 import java.nio.file.Paths;
 
 import org.apache.maven.api.plugin.testing.Basedir;
@@ -31,6 +32,8 @@ import org.apache.maven.api.plugin.testing.MojoParameters;
 import org.apache.maven.api.plugin.testing.MojoTest;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.logging.Log;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
+import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -53,6 +56,14 @@ public class ParametersMojoTest {
     private static final String PROPERTY_POM_DIR = "src/test/projects/property/";
 
     private static final String ALIAS_POM_DIR = "src/test/projects/alias/";
+
+    private static final String PLUGIN_MANAGEMENT_POM_DIR = "src/test/projects/plugin-management/";
+
+    private static final String PLUGIN_MANAGEMENT_MERGE_POM_DIR = "src/test/projects/plugin-management-merge/";
+
+    private static final String PLUGIN_GROUPID_POM_DIR = "src/test/projects/plugin-groupid/";
+
+    private static final String PLUGIN_OTHER_GROUPID_POM_DIR = "src/test/projects/plugin-other-groupid/";
 
     @Inject
     private Log log;
@@ -81,6 +92,51 @@ public class ParametersMojoTest {
     @InjectMojo(goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters", pom = ALIAS_POM_DIR + POM_DOT_XML_FILE)
     void testAliasPom(ParametersMojo mojo) {
         assertEquals("aliasValue", mojo.getWithAlias());
+    }
+
+    @Test
+    @InjectMojo(goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters", pom = PLUGIN_MANAGEMENT_POM_DIR + POM_DOT_XML_FILE)
+    void testPluginManagementPom(ParametersMojo mojo) {
+        assertEquals("managedValue", mojo.getPlain());
+        assertEquals("managedWithDefaultValue", mojo.getWithDefault());
+    }
+
+    @Test
+    @InjectMojo(
+            goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters",
+            pom = PLUGIN_MANAGEMENT_MERGE_POM_DIR + POM_DOT_XML_FILE)
+    void testPluginsOverridePluginManagement(ParametersMojo mojo) {
+        assertEquals("explicitValue", mojo.getPlain());
+        assertEquals("managedWithDefaultValue", mojo.getWithDefault());
+    }
+
+    @Test
+    @InjectMojo(goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters", pom = PLUGIN_GROUPID_POM_DIR + POM_DOT_XML_FILE)
+    void testPluginMatchedByGroupId(ParametersMojo mojo) {
+        assertEquals("testGroupValue", mojo.getPlain());
+    }
+
+    @Test
+    @InjectMojo(
+            goal = "test:test-plugin:0.0.1-SNAPSHOT:parameters",
+            pom = PLUGIN_OTHER_GROUPID_POM_DIR + POM_DOT_XML_FILE)
+    void testPluginWithOtherGroupIdStillMatched(ParametersMojo mojo) {
+        assertEquals("uninterpolatedGroupValue", mojo.getPlain());
+    }
+
+    @Test
+    void testExtractPluginConfigurationByArtifactIdOnly() throws Exception {
+        Xpp3Dom pom = Xpp3DomBuilder.build(new FileReader(PLUGIN_GROUPID_POM_DIR + POM_DOT_XML_FILE));
+        assertEquals(
+                "otherGroupValue",
+                MojoExtension.extractPluginConfiguration("test-plugin", pom)
+                        .getChild("plain")
+                        .getValue());
+        assertEquals(
+                "testGroupValue",
+                MojoExtension.extractPluginConfiguration("test", "test-plugin", pom)
+                        .getChild("plain")
+                        .getValue());
     }
 
     @Test
