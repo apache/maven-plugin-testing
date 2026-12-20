@@ -22,7 +22,11 @@ package org.apache.maven.plugin.testing;
  * ConfigurationException
  *
  * @author jesse
+ * @deprecated As of version 3.6.0, with no replacement. It is only thrown by the deprecated
+ * {@code AbstractMojoTestCase#extractPluginConfiguration(String, Xpp3Dom)}; the JUnit 5
+ * {@code org.apache.maven.api.plugin.testing.MojoExtension.extractPluginConfiguration} returns an empty element instead of throwing.
  */
+@Deprecated
 public class ConfigurationException extends Exception {
     /** serialVersionUID */
     static final long serialVersionUID = -6180939638742159065L;

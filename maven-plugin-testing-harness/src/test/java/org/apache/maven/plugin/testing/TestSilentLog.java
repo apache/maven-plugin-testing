@@ -18,12 +18,14 @@
  */
 package org.apache.maven.plugin.testing;
 
-import junit.framework.TestCase;
 import org.apache.maven.plugin.logging.Log;
 import org.codehaus.plexus.logging.Logger;
+import org.junit.jupiter.api.Test;
 
-public class TestSilentLog extends TestCase {
+@SuppressWarnings("deprecation")
+public class TestSilentLog {
 
+    @Test
     public void testLog() {
         Log log = new SilentLog();
         String text = new String("Text");
@@ -46,6 +48,7 @@ public class TestSilentLog extends TestCase {
         log.isInfoEnabled();
     }
 
+    @Test
     public void testLogger() {
         Logger log = new SilentLog();
         String text = new String("Text");
