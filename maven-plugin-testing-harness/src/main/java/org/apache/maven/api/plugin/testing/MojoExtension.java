@@ -513,6 +513,7 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
         if (mojoDescriptor.isPresent() && mockingDetails(mojoExecution).isMock()) {
             if (mockingDetails(mojoExecution).isSpy()) {
                 mojoExecution.setMojoDescriptor(mojoDescriptor.get());
+                mojoExecution.setConfiguration(pluginConfiguration);
             } else {
                 lenient().doReturn(mojoDescriptor.get()).when(mojoExecution).getMojoDescriptor();
             }
