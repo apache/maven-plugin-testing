@@ -19,9 +19,13 @@
 package org.apache.maven.plugin.testing;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 import org.apache.maven.artifact.Artifact;
@@ -34,9 +38,6 @@ import org.codehaus.plexus.archiver.ArchiverException;
 import org.codehaus.plexus.archiver.manager.ArchiverManager;
 import org.codehaus.plexus.archiver.manager.NoSuchArchiverException;
 import org.codehaus.plexus.archiver.war.WarArchiver;
-import org.codehaus.plexus.util.FileUtils;
-import org.codehaus.plexus.util.ReflectionUtils;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * This class creates artifacts to be used for testing purposes. It can optionally create actual files on the local disk
@@ -244,7 +245,14 @@ public class ArtifactStubFactory {
                 throw new IOException("ArchiverException: " + e.getMessage());
             }
         } else {
-            FileUtils.copyFile(srcFile, theFile);
+            if (!srcFile.exists()) {
+                throw new FileNotFoundException("No such file: " + srcFile);
+            }
+            Files.copy(
+                    srcFile.toPath(),
+                    theFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.COPY_ATTRIBUTES);
         }
 
         artifact.setFile(theFile);
@@ -464,11 +472,24 @@ public class ArtifactStubFactory {
      */
     public static void setVariableValueToObject(Object object, String variable, Object value)
             throws IllegalAccessException {
-        Field field = ReflectionUtils.getFieldByNameIncludingSuperclasses(variable, object.getClass());
+        Field field = findField(variable, object.getClass());
+        Objects.requireNonNull(
+                field, "No field '" + variable + "' in " + object.getClass().getName());
 
         field.setAccessible(true);
 
         field.set(object, value);
+    }
+
+    private static Field findField(String name, Class<?> type) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredField(name);
+            } catch (NoSuchFieldException e) {
+                // try the superclass
+            }
+        }
+        return null;
     }
 
     /**
@@ -498,7 +519,7 @@ public class ArtifactStubFactory {
 
             String classifierString = "";
 
-            if (StringUtils.isNotEmpty(artifact.getClassifier())) {
+            if (artifact.getClassifier() != null && !artifact.getClassifier().isEmpty()) {
                 classifierString = "-" + artifact.getClassifier();
             }
 
