@@ -26,7 +26,12 @@ import org.codehaus.plexus.logging.Logger;
  * to turn off logs during testing where they aren't desired.
  *
  * @author <a href="mailto:brianf@apache.org">Brian Fox</a>
+ * @deprecated As of version 3.6.0. In a test annotated with {@code @MojoTest}, inject the
+ * {@link org.apache.maven.plugin.logging.Log} with {@link javax.inject.Inject}; it is a Mockito spy that can be
+ * verified. For a Plexus {@link Logger}, use a Mockito mock of {@link Logger}, or an SLF4J logger, which Maven 3.9
+ * and later components use instead of Plexus loggers.
  */
+@Deprecated
 public class SilentLog implements Log, Logger {
     /**
      * @return <code>false</code>
