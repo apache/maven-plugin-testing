@@ -29,8 +29,11 @@ import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.net.JarURLConnection;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -56,6 +59,9 @@ import com.google.inject.Module;
 import com.google.inject.internal.ProviderMethodsModule;
 import org.apache.maven.RepositoryUtils;
 import org.apache.maven.api.di.Provides;
+import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.artifact.handler.DefaultArtifactHandler;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.MavenExecutionRequestPopulator;
@@ -281,6 +287,18 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
             plugin.setArtifactId(pluginDescriptor.getArtifactId());
             plugin.setVersion(pluginDescriptor.getVersion());
             pluginDescriptor.setPlugin(plugin);
+
+            Artifact artifact = new DefaultArtifact(
+                    pluginDescriptor.getGroupId(),
+                    pluginDescriptor.getArtifactId(),
+                    pluginDescriptor.getVersion(),
+                    null,
+                    "jar",
+                    null,
+                    new DefaultArtifactHandler("jar"));
+            artifact.setFile(getPluginArtifactFile(classLoader));
+            pluginDescriptor.setPluginArtifact(artifact);
+            pluginDescriptor.setArtifacts(Collections.singletonList(artifact));
             context.getStore(MOJO_EXTENSION).put(PluginDescriptor.class, pluginDescriptor);
 
             for (ComponentDescriptor<?> desc : pluginDescriptor.getComponents()) {
@@ -377,6 +395,44 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
 
     protected String getPluginDescriptorLocation() {
         return "META-INF/maven/plugin.xml";
+    }
+
+    /**
+     * The file of the plugin artifact: the directory or jar holding the plugin descriptor, or the test basedir if it
+     * cannot be determined.
+     */
+    private File getPluginArtifactFile(ClassLoader classLoader) throws IOException {
+        String location = getPluginDescriptorLocation();
+        URL resource = classLoader.getResource(location);
+
+        File file = null;
+        if (resource != null) {
+            try {
+                if ("file".equalsIgnoreCase(resource.getProtocol())) {
+                    Path root = Paths.get(resource.toURI());
+                    Path descriptorPath = Paths.get(location);
+                    if (root.endsWith(descriptorPath)) {
+                        // strip the descriptor location one path segment at a time
+                        for (int i = 0; i < descriptorPath.getNameCount() && root != null; i++) {
+                            root = root.getParent();
+                        }
+                        file = root != null ? root.toFile() : null;
+                    }
+                } else if ("jar".equalsIgnoreCase(resource.getProtocol())) {
+                    URL jarFile = ((JarURLConnection) resource.openConnection()).getJarFileURL();
+                    if ("file".equalsIgnoreCase(jarFile.getProtocol())) {
+                        file = Paths.get(jarFile.toURI()).toFile();
+                    }
+                }
+            } catch (URISyntaxException | IllegalArgumentException | FileSystemNotFoundException e) {
+                // not a file or jar:file: URL, fall back to the basedir
+            }
+        }
+
+        if (file == null || !file.exists()) {
+            file = new File(getBasedir());
+        }
+        return file.getCanonicalFile();
     }
 
     private Mojo lookupMojo(
