@@ -123,3 +123,59 @@ class ArtifactTest {
 }
 ```
 
+
+### Use a real project and artifact
+
+The stubs in `org.apache.maven.plugin.testing.stubs` are not needed to give a Mojo a project with an artifact.
+`MavenProject`, `DefaultArtifact` and `DefaultArtifactHandler` are plain classes from Maven itself, so a test can create
+real instances and hand the project to the Mojo with a `@Provides` method:
+
+```java
+import org.apache.maven.api.di.Provides;
+import org.apache.maven.api.plugin.testing.InjectMojo;
+import org.apache.maven.api.plugin.testing.MojoTest;
+import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.artifact.handler.DefaultArtifactHandler;
+import org.apache.maven.project.MavenProject;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+@MojoTest
+class RealProjectArtifactTest {
+
+    private static final String POM = "<project></project>";
+
+    private final MavenProject project = new MavenProject();
+
+    @Provides
+    MavenProject realProject() {
+        DefaultArtifactHandler artifactHandler = new DefaultArtifactHandler("jar");
+        artifactHandler.setLanguage("java");
+
+        Artifact artifact = new DefaultArtifact(
+                "org.example", "my-project", "1.0", Artifact.SCOPE_COMPILE, "jar", null, artifactHandler);
+
+        project.setArtifact(artifact);
+        return project;
+    }
+
+    @Test
+    @InjectMojo(pom = POM, goal = "test:test-plugin:0.0.1-SNAPSHOT:provides")
+    void projectArtifactHasJavaLanguage(ProvidesInjectMojo mojo) {
+        assertSame(project, mojo.getProject());
+        assertEquals(
+                "java", mojo.getProject().getArtifact().getArtifactHandler().getLanguage());
+        assertEquals("jar", mojo.getProject().getArtifact().getType());
+    }
+}
+```
+
+`ProvidesInjectMojo` stands for your own Mojo, which receives the provided `MavenProject` through its constructor. This
+test class is part of the harness's own test suite as `RealProjectArtifactTest`, so the snippet is compiled and run
+with every build.
+
+The `@Provides` method takes no parameters and must not return `null`. The returned instance replaces the project that
+the extension would otherwise create, and it is the one injected into the Mojo and into the test class.
