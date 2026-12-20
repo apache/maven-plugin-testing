@@ -74,7 +74,6 @@ import org.apache.maven.plugin.descriptor.Parameter;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptorBuilder;
 import org.apache.maven.plugin.logging.Log;
-import org.apache.maven.plugin.testing.MojoLogWrapper;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.session.scope.internal.SessionScope;
 import org.codehaus.plexus.DefaultPlexusContainer;
@@ -243,7 +242,7 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
                             binder.install(new MavenProvidesModule(testInstance));
                         }));
 
-        addMock(plexusContainer, Log.class, () -> spy(new MojoLogWrapper(LoggerFactory.getLogger("anonymous"))));
+        addMock(plexusContainer, Log.class, () -> spy(new Slf4jLog(LoggerFactory.getLogger("anonymous"))));
         MavenProject mavenProject = addMock(plexusContainer, MavenProject.class, this::mockMavenProject);
         MojoExecution mojoExecution = addMock(plexusContainer, MojoExecution.class, this::mockMojoExecution);
         MavenSession mavenSession = addMock(plexusContainer, MavenSession.class, this::mockMavenSession);
