@@ -248,6 +248,9 @@ public class ArtifactStubFactory {
             if (!srcFile.exists()) {
                 throw new FileNotFoundException("No such file: " + srcFile);
             }
+            if (srcFile.isDirectory()) {
+                throw new IOException("Cannot copy a directory as an artifact: " + srcFile);
+            }
             Files.copy(
                     srcFile.toPath(),
                     theFile.toPath(),

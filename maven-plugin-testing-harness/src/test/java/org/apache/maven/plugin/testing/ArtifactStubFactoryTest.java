@@ -123,6 +123,18 @@ public class ArtifactStubFactoryTest {
     }
 
     @Test
+    public void testSetArtifactFileRejectsDirectory(@TempDir Path tempDir) throws IOException {
+        ArtifactStubFactory factory = new ArtifactStubFactory();
+        Artifact artifact = factory.createArtifact("g", "a", "1.0");
+        Path source = Files.createDirectory(tempDir.resolve("source"));
+        Path destination = tempDir.resolve("a-1.0.jar");
+        Files.write(destination, "original".getBytes(StandardCharsets.UTF_8));
+
+        assertThrows(IOException.class, () -> factory.setArtifactFile(artifact, tempDir.toFile(), source.toFile()));
+        assertEquals("original", new String(Files.readAllBytes(destination), StandardCharsets.UTF_8));
+    }
+
+    @Test
     public void testSetArtifactFileMissingSource(@TempDir Path tempDir) throws IOException {
         ArtifactStubFactory factory = new ArtifactStubFactory();
         Artifact artifact = factory.createArtifact("g", "a", "1.0");
