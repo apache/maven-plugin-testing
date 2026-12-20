@@ -89,7 +89,6 @@ import org.codehaus.plexus.component.repository.exception.ComponentLookupExcepti
 import org.codehaus.plexus.configuration.xml.XmlPlexusConfiguration;
 import org.codehaus.plexus.testing.PlexusExtension;
 import org.codehaus.plexus.util.InterpolationFilterReader;
-import org.codehaus.plexus.util.ReflectionUtils;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
@@ -743,13 +742,27 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
     }
 
     /**
+     * The field of the class or, failing that, of its nearest superclass declaring it, or {@code null}.
+     */
+    private static Field findField(String name, Class<?> clazz) {
+        for (Class<?> c = clazz; c != null; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredField(name);
+            } catch (NoSuchFieldException e) {
+                // look in the superclass
+            }
+        }
+        return null;
+    }
+
+    /**
      * Convenience method to obtain the value of a variable on a mojo that might not have a getter.
      * <br>
      * Note: the caller is responsible for casting to what the desired type is.
      */
     @SuppressWarnings("unchecked")
     public static <T> T getVariableValueFromObject(Object object, String variable) throws IllegalAccessException {
-        Field field = ReflectionUtils.getFieldByNameIncludingSuperclasses(variable, object.getClass());
+        Field field = findField(variable, object.getClass());
         Objects.requireNonNull(
                 field,
                 "Field " + variable + " not found in " + object.getClass().getName());
@@ -822,7 +835,7 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
      */
     public static void setVariableValueToObject(Object object, String variable, Object value)
             throws IllegalAccessException {
-        Field field = ReflectionUtils.getFieldByNameIncludingSuperclasses(variable, object.getClass());
+        Field field = findField(variable, object.getClass());
         Objects.requireNonNull(
                 field,
                 "Field " + variable + " not found in " + object.getClass().getName());
