@@ -70,8 +70,10 @@ import org.apache.maven.execution.scope.internal.MojoExecutionScope;
 import org.apache.maven.internal.aether.DefaultRepositorySystemSessionFactory;
 import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.model.Build;
+import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.Resource;
+import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
 import org.apache.maven.plugin.Mojo;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.PluginParameterExpressionEvaluator;
@@ -163,6 +165,10 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
 
     public static final String BASEDIR_IS_SET_KEY = "basedirIsSet";
 
+    // the build directories, resources and coordinates of the MavenProject created by this extension (absent if
+    // the test provides its own project)
+    private static final String PROJECT_DEFAULTS_KEY = "projectDefaults";
+
     @Override
     public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
@@ -249,7 +255,11 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
                         }));
 
         addMock(plexusContainer, Log.class, () -> spy(new Slf4jLog(LoggerFactory.getLogger("anonymous"))));
+        boolean ownProject = !plexusContainer.hasComponent(MavenProject.class);
         MavenProject mavenProject = addMock(plexusContainer, MavenProject.class, this::mockMavenProject);
+        if (ownProject && mockingDetails(mavenProject).isSpy()) {
+            context.getStore(MOJO_EXTENSION).put(PROJECT_DEFAULTS_KEY, new ProjectDefaults(mavenProject));
+        }
         MojoExecution mojoExecution = addMock(plexusContainer, MojoExecution.class, this::mockMojoExecution);
         MavenSession mavenSession = addMock(plexusContainer, MavenSession.class, this::mockMavenSession);
 
@@ -466,12 +476,25 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
             pomPath = basedir.resolve("pom.xml");
         }
 
+        String pomXml = pomDom != null ? pom.trim() : null;
         if (pomDom == null) {
             if (pomPath != null && Files.exists(pomPath)) {
-                pomDom = Xpp3DomBuilder.build(Files.newBufferedReader(pomPath, StandardCharsets.UTF_8));
+                // the reader's decoder reports malformed input, as it always did
+                try (Reader reader = Files.newBufferedReader(pomPath, StandardCharsets.UTF_8)) {
+                    StringBuilder content = new StringBuilder();
+                    char[] buffer = new char[8192];
+                    for (int n = reader.read(buffer); n >= 0; n = reader.read(buffer)) {
+                        content.append(buffer, 0, n);
+                    }
+                    pomXml = content.toString();
+                }
+                pomDom = Xpp3DomBuilder.build(new StringReader(pomXml));
             } else {
                 pomDom = new Xpp3Dom("");
             }
+        }
+        if (pomXml != null && "project".equals(pomDom.getName())) {
+            populateProject(extensionContext, pomXml);
         }
 
         Xpp3Dom pluginConfiguration = extractPluginConfiguration(coord[0], coord[1], pomDom);
@@ -484,6 +507,112 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
             pluginConfiguration = Xpp3Dom.mergeXpp3Dom(config, pluginConfiguration);
         }
         return lookupMojo(extensionContext, coord, pluginConfiguration, descriptor, pomPath);
+    }
+
+    /**
+     * Fills the project created by this extension with the model of the test POM, if
+     * {@link MojoTest#projectFromPom()} is set. A project provided by the test, a mock, or a POM whose root element
+     * is not {@code <project>} (an inline {@code <configuration>}, for example) is left alone.
+     */
+    private void populateProject(ExtensionContext extensionContext, String pomXml) throws Exception {
+        boolean enabled = AnnotationSupport.findAnnotation(
+                        extensionContext.getRequiredTestClass(),
+                        MojoTest.class,
+                        extensionContext.getEnclosingTestClasses())
+                .map(MojoTest::projectFromPom)
+                .orElse(false);
+        ProjectDefaults defaults =
+                extensionContext.getStore(MOJO_EXTENSION).get(PROJECT_DEFAULTS_KEY, ProjectDefaults.class);
+        if (!enabled || defaults == null) {
+            return;
+        }
+        MavenProject project = getContainer(extensionContext).lookup(MavenProject.class);
+        if (!mockingDetails(project).isSpy()) {
+            return;
+        }
+
+        Model model;
+        try (Reader reader = new StringReader(pomXml)) {
+            model = new MavenXpp3Reader().read(reader, false);
+        }
+
+        // the extension's coordinates stand in for what the POM leaves out; a parent is not consulted
+        if (model.getGroupId() == null) {
+            model.setGroupId(defaults.groupId);
+        }
+        if (model.getArtifactId() == null) {
+            model.setArtifactId(defaults.artifactId);
+        }
+        if (model.getVersion() == null) {
+            model.setVersion(defaults.version);
+        }
+
+        // keep the directories and resources the extension set up, unless the POM sets its own
+        Build build = model.getBuild();
+        if (build == null) {
+            build = new Build();
+            model.setBuild(build);
+        }
+        if (build.getDirectory() == null) {
+            build.setDirectory(defaults.build.getDirectory());
+        }
+        if (build.getOutputDirectory() == null) {
+            build.setOutputDirectory(defaults.build.getOutputDirectory());
+        }
+        if (build.getTestOutputDirectory() == null) {
+            build.setTestOutputDirectory(defaults.build.getTestOutputDirectory());
+        }
+        if (build.getSourceDirectory() == null) {
+            build.setSourceDirectory(defaults.build.getSourceDirectory());
+        }
+        if (build.getTestSourceDirectory() == null) {
+            build.setTestSourceDirectory(defaults.build.getTestSourceDirectory());
+        }
+        if (build.getResources().isEmpty()) {
+            build.setResources(new ArrayList<>(defaults.build.getResources()));
+        }
+        if (build.getTestResources().isEmpty()) {
+            build.setTestResources(new ArrayList<>(defaults.build.getTestResources()));
+        }
+
+        // the source roots of the project follow the source directories of the POM
+        Build previous = project.getBuild();
+        replaceRoot(
+                project.getCompileSourceRoots(),
+                previous != null ? previous.getSourceDirectory() : null,
+                defaults.build.getSourceDirectory(),
+                build.getSourceDirectory());
+        replaceRoot(
+                project.getTestCompileSourceRoots(),
+                previous != null ? previous.getTestSourceDirectory() : null,
+                defaults.build.getTestSourceDirectory(),
+                build.getTestSourceDirectory());
+        project.setModel(model);
+    }
+
+    private static void replaceRoot(List<String> roots, String previous, String harnessDefault, String current) {
+        roots.remove(previous);
+        roots.remove(harnessDefault);
+        if (current != null && !roots.contains(current)) {
+            roots.add(current);
+        }
+    }
+
+    /**
+     * What the extension gives the project it creates, captured once per test so that every POM starts from it.
+     */
+    private static final class ProjectDefaults {
+        private final Build build;
+        private final String groupId;
+        private final String artifactId;
+        private final String version;
+
+        ProjectDefaults(MavenProject project) {
+            this.build = project.getBuild();
+            this.groupId = project.getGroupId();
+            this.artifactId = project.getArtifactId();
+            this.version = project.getVersion();
+        }
     }
 
     private static Xpp3Dom toConfigurationElement(MojoParameter mp) {
