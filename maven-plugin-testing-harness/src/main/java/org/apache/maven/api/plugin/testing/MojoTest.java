@@ -91,4 +91,25 @@ public @interface MojoTest {
      * allowing for artifact resolution and repository interactions.
      */
     boolean realRepositorySession() default false;
+
+    /**
+     * Indicates whether the project injected into the test and the mojos is populated from the POM of the test.
+     * <br>
+     * When set to {@code true}, each mojo lookup reads the POM selected for it (see {@link InjectMojo#pom()}) and
+     * sets its model on the project created by this extension: {@code groupId}, {@code artifactId},
+     * {@code version}, {@code packaging}, properties, dependencies and so on are then available through
+     * {@code MavenProject}. The POM is read as is: no parent is resolved and nothing is interpolated, so a
+     * {@code groupId}, {@code artifactId} or {@code version} the POM leaves out keeps the value the extension gives
+     * the project (it is not inherited from {@code <parent>}). Directories and resources the extension sets up are
+     * kept unless the POM's {@code build} section sets its own; those the POM sets, including source directories
+     * and the project's source roots, are used as written, so a relative path stays relative. A POM whose root
+     * element is not {@code <project>}, such as an inline {@code <configuration>}, does not populate the project.
+     * <br>
+     * The project is populated at lookup time, so a {@code @BeforeEach} method sees it unpopulated. When a test
+     * looks up several mojos with different POMs, the last lookup wins. A project provided by the test with
+     * {@link Provides} is never changed.
+     *
+     * @since 3.6.0
+     */
+    boolean projectFromPom() default false;
 }
