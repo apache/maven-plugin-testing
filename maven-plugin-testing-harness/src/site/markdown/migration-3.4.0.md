@@ -20,6 +20,8 @@ date: January 2026
 <!--  under the License. -->
 ## Migration to 3.4.0+
 
+To move a test from `AbstractMojoTestCase` or `MojoRule` step by step, read the [migration guide](migration-guide.html).
+
 Since version `3.4.0`, the Maven Plugin Testing Harness has been migrated to use JUnit 5 as the testing framework. 
 This change allows for more modern testing practices and improved integration with other tools.
 
