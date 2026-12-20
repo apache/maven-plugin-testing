@@ -521,7 +521,7 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
         if (pluginConfiguration != null) {
             ExpressionEvaluator evaluator =
                     new WrapEvaluator(plexusContainer, new PluginParameterExpressionEvaluator(session, mojoExecution));
-            ComponentConfigurator configurator = new BasicComponentConfigurator();
+            ComponentConfigurator configurator = lookupConfigurator(plexusContainer, mojoDescriptor.orElse(null));
             configurator.configureComponent(
                     mojo,
                     new XmlPlexusConfiguration(pluginConfiguration),
@@ -545,6 +545,28 @@ public class MojoExtension extends PlexusExtension implements ParameterResolver 
         }
 
         return mojo;
+    }
+
+    /**
+     * Returns the configurator named by the mojo descriptor, as Maven does, or the basic one if the descriptor
+     * names none or only a blank name.
+     */
+    private static ComponentConfigurator lookupConfigurator(PlexusContainer container, MojoDescriptor mojoDescriptor)
+            throws ComponentLookupException {
+        String hint = mojoDescriptor != null ? mojoDescriptor.getComponentConfigurator() : null;
+        if (hint == null || hint.trim().isEmpty()) {
+            return new BasicComponentConfigurator();
+        }
+        try {
+            return container.lookup(ComponentConfigurator.class, hint);
+        } catch (ComponentLookupException e) {
+            ComponentLookupException failure = new ComponentLookupException(
+                    "Unable to find the component configurator '" + hint + "' of goal " + mojoDescriptor.getGoal(),
+                    ComponentConfigurator.class.getName(),
+                    hint);
+            failure.initCause(e);
+            throw failure;
+        }
     }
 
     private boolean isRealRepositorySessionNotRequired(ExtensionContext context) {
